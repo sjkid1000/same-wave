@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Same Wave</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#171230; --panel:#241c47; --panel2:#2e2559; --line:#3d3370;
+  --text:#f4f0ff; --muted:#a79fd0; --accent:#ffd166; --ok:#4fd1c5; --ink:#1a1333;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  background:radial-gradient(1200px 600px at 50% -10%,#2c2259 0%,var(--bg) 60%) fixed;
+  color:var(--text);font-family:'Bricolage Grotesque',system-ui,sans-serif;
+  display:flex;justify-content:center;padding:24px 16px 48px;
+}
+#app{width:100%;max-width:640px}
+[hidden]{display:none!important}
+h1{font-size:clamp(44px,12vw,72px);font-weight:800;letter-spacing:-.03em;line-height:.95;margin:32px 0 12px}
+h2{font-size:26px;font-weight:800;margin:0}
+p.sub{color:var(--muted);margin:0 0 28px;font-size:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:20px}
+input[type=text]{
+  width:100%;font:inherit;font-size:18px;color:var(--text);background:var(--bg);
+  border:2px solid var(--line);border-radius:14px;padding:14px 16px;outline:none;
+}
+input[type=text]:focus{border-color:var(--accent)}
+input:disabled{opacity:.5}
+button{
+  font:inherit;font-weight:600;font-size:17px;cursor:pointer;border:0;border-radius:14px;
+  padding:14px 20px;background:var(--accent);color:var(--ink);transition:transform .08s,opacity .15s;
+}
+button:active{transform:scale(.97)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+button.ghost{background:transparent;color:var(--text);border:2px solid var(--line)}
+button:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:10px}
+.row>input{flex:1}
+
+/* lobby list */
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:12px}
+.who{color:var(--muted)}
+.lobbies{display:grid;gap:10px}
+.lobby{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.lobby .nm{font-weight:800;font-size:19px;flex:1}
+.lobby .st{color:var(--muted);font-size:14px}
+.dots{display:flex;gap:5px}
+.dots i{width:12px;height:12px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--ok)}
+.lobby button{padding:10px 18px}
+
+/* room */
+.status{color:var(--muted);font-size:18px;margin:6px 0 22px}
+.seats{display:grid;grid-template-columns:1fr 1fr;gap:26px 14px;margin-bottom:26px}
+.seat{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
+.bubble{
+  position:relative;min-height:56px;width:100%;display:flex;align-items:center;justify-content:center;
+  background:#fff;color:var(--ink);border-radius:20px;padding:10px 14px;
+  font-weight:800;font-size:clamp(18px,5vw,26px);text-align:center;overflow-wrap:anywhere;
+}
+.bubble::after{
+  content:"";position:absolute;bottom:-9px;left:50%;margin-left:-10px;
+  border:10px solid transparent;border-top-color:#fff;border-bottom:0;
+}
+.bubble.ghost{visibility:hidden}
+.bubble.ready{background:var(--panel2);color:var(--ok);font-size:16px;font-weight:600}
+.bubble.ready::after{border-top-color:var(--panel2)}
+.bubble.typing{background:var(--panel);color:var(--muted)}
+.bubble.typing::after{border-top-color:var(--panel)}
+.bubble.match{background:var(--accent)}
+.bubble.match::after{border-top-color:var(--accent)}
+.bubble.pop{animation:pop .45s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{from{transform:scale(.3) translateY(14px);opacity:0}to{transform:none;opacity:1}}
+.wait i{display:inline-block;width:8px;height:8px;margin:0 3px;border-radius:50%;background:currentColor;animation:bob 1s infinite}
+.wait i:nth-child(2){animation-delay:.15s}.wait i:nth-child(3){animation-delay:.3s}
+@keyframes bob{0%,60%,100%{transform:none;opacity:.4}30%{transform:translateY(-5px);opacity:1}}
+.avatar{
+  width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font-size:38px;
+  border:3px solid rgba(255,255,255,.25);
+}
+.seat.empty .avatar{background:transparent!important;border:3px dashed var(--line);opacity:.7;font-size:26px}
+.pname{font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat.empty .pname{color:var(--muted)}
+.actions{display:grid;gap:12px}
+.hint{color:var(--muted);text-align:center;margin:0}
+.toast{
+  position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--ink);
+  padding:12px 18px;border-radius:14px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.4);max-width:90vw;
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <section id="s-name" class="screen">
+    <h1>Same Wave</h1>
+    <p class="sub">Everyone types a word. All four get revealed at once. Are you on the same wavelength?</p>
+    <form id="nameForm" class="row">
+      <input id="nameInput" type="text" maxlength="16" placeholder="Pick a username" autocomplete="off" aria-label="Username">
+      <button type="submit">Continue</button>
+    </form>
+  </section>
+
+  <section id="s-lobbies" class="screen" hidden>
+    <div class="top">
+      <h2>Choose a lobby</h2>
+      <span class="who" id="whoami"></span>
+    </div>
+    <div class="lobbies" id="lobbyList"></div>
+  </section>
+
+  <section id="s-room" class="screen" hidden>
+    <div class="top">
+      <h2 id="roomTitle"></h2>
+      <button class="ghost" id="leaveBtn">Leave</button>
+    </div>
+    <p class="status" id="status"></p>
+    <div class="seats" id="seats"></div>
+
+    <div class="actions">
+      <div id="a-lobby" hidden>
+        <button id="startBtn" style="width:100%">Start game</button>
+      </div>
+      <div id="a-word" hidden>
+        <form id="wordForm" class="row">
+          <input id="wordInput" type="text" maxlength="30" placeholder="Type your word" autocomplete="off" aria-label="Your word">
+          <button type="submit" id="wordBtn">Lock in</button>
+        </form>
+        <p class="hint" id="wordHint" style="margin-top:10px"></p>
+      </div>
+      <div id="a-reveal" hidden>
+        <div class="row">
+          <button id="nextBtn" style="flex:1">Next round</button>
+          <button id="newBtn" class="ghost" style="flex:1">New game</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let ws, name = '', room = null, lobbies = [], lastKey = '';
+
+function send(o){ if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200);
+}
+
+function connect(){
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.t === 'lobbies'){ lobbies = m.lobbies; renderLobbies(); }
+    else if (m.t === 'room'){ room = m; if (m.note) toast(m.note); renderRoom(); route(); }
+    else if (m.t === 'left'){ room = null; route(); }
+    else if (m.t === 'error'){ toast(m.msg); }
+  };
+  ws.onclose = () => {
+    if (room) toast('Connection lost. Reconnecting…');
+    room = null; route(); setTimeout(connect, 1500);
+  };
+}
+
+function route(){
+  const id = room ? 's-room' : name ? 's-lobbies' : 's-name';
+  document.querySelectorAll('.screen').forEach(s => s.hidden = s.id !== id);
+}
+
+function renderLobbies(){
+  $('whoami').textContent = name ? 'Playing as ' + name : '';
+  const list = $('lobbyList'); list.textContent = '';
+  for (const l of lobbies){
+    const row = document.createElement('div'); row.className = 'lobby';
+    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = l.name;
+    const dots = document.createElement('div'); dots.className = 'dots';
+    for (let i = 0; i < 4; i++){ const d = document.createElement('i'); if (i < l.count) d.className = 'on'; dots.append(d); }
+    const st = document.createElement('div'); st.className = 'st';
+    st.textContent = l.phase !== 'lobby' ? 'In game' : l.count + '/4';
+    const btn = document.createElement('button');
+    const full = l.count >= 4 || l.phase !== 'lobby';
+    btn.textContent = full ? 'Full' : 'Join'; btn.disabled = full;
+    btn.onclick = () => send({ t: 'join', lobby: l.id, name });
+    row.append(nm, dots, st, btn); list.append(row);
+  }
+}
+
+function renderRoom(){
+  const key = room.phase + room.round, fresh = key !== lastKey; lastKey = key;
+  const me = room.players.find(p => p.id === room.you);
+  const n = room.players.length, done = room.players.filter(p => p.done).length;
+  $('roomTitle').textContent = room.lobby;
+
+  // reveal data: which words match
+  const counts = {};
+  if (room.words) Object.values(room.words).forEach(w => { const k = w.toLowerCase(); counts[k] = (counts[k] || 0) + 1; });
+
+  const seats = $('seats'); seats.textContent = '';
+  for (let i = 0; i < 4; i++){
+    const p = room.players[i];
+    const seat = document.createElement('div'); seat.className = 'seat' + (p ? '' : ' empty');
+    const bub = document.createElement('div'); bub.className = 'bubble';
+    if (!p || room.phase === 'lobby'){ bub.classList.add('ghost'); bub.textContent = '.'; }
+    else if (room.phase === 'word'){
+      if (p.done){ bub.classList.add('ready'); bub.textContent = 'Locked in ✓'; }
+      else { bub.classList.add('typing', 'wait'); bub.innerHTML = '<i></i><i></i><i></i>'; }
+    } else {
+      const w = room.words[p.id] || '';
+      bub.textContent = w;
+      if (counts[w.toLowerCase()] > 1) bub.classList.add('match');
+      if (fresh) bub.classList.add('pop');
+    }
+    const av = document.createElement('div'); av.className = 'avatar';
+    av.style.background = p ? p.color : 'transparent'; av.textContent = p ? p.icon : '?';
+    const pn = document.createElement('div'); pn.className = 'pname';
+    pn.textContent = p ? p.name + (p.id === room.you ? ' (you)' : '') : 'Open seat';
+    seat.append(bub, av, pn); seats.append(seat);
+  }
+
+  $('a-lobby').hidden = room.phase !== 'lobby';
+  $('a-word').hidden = room.phase !== 'word';
+  $('a-reveal').hidden = room.phase !== 'reveal';
+
+  if (room.phase === 'lobby'){
+    $('status').textContent = n < 4 ? `Waiting for players (${n}/4)` : 'Everyone’s here. Ready when you are.';
+    $('startBtn').disabled = n < 4;
+    $('startBtn').textContent = n < 4 ? `Waiting for ${4 - n} more` : 'Start game';
+  } else if (room.phase === 'word'){
+    $('status').textContent = `Round ${room.round}: type a word`;
+    const input = $('wordInput');
+    if (fresh){ input.value = ''; }
+    input.disabled = me.done; $('wordBtn').disabled = me.done;
+    $('wordHint').textContent = me.done ? `Waiting for the others (${done}/${n})` : '';
+    if (fresh) input.focus();
+  } else {
+    $('status').textContent = `Round ${room.round}: here’s what everyone said`;
+    const ready = room.players.filter(p => p.next).length;
+    $('nextBtn').disabled = me.next;
+    $('nextBtn').textContent = me.next ? `Waiting (${ready}/${n} ready)` : `Next round (${ready}/${n} ready)`;
+  }
+}
+
+$('nameForm').onsubmit = e => {
+  e.preventDefault();
+  const v = $('nameInput').value.trim();
+  if (!v) return toast('Enter a username first.');
+  name = v; renderLobbies(); route();
+};
+$('wordForm').onsubmit = e => {
+  e.preventDefault();
+  const v = $('wordInput').value.trim();
+  if (v) send({ t: 'word', text: v });
+};
+$('startBtn').onclick = () => send({ t: 'start' });
+$('nextBtn').onclick = () => send({ t: 'next' });
+$('newBtn').onclick = () => send({ t: 'newgame' });
+$('leaveBtn').onclick = () => send({ t: 'leave' });
+
+connect(); route();
+</script>
+</body>
+</html>
